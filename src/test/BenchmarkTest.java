@@ -16,6 +16,7 @@ public class BenchmarkTest {
         benchmarkMittelspiel();
         benchmarkEndspiel();
         //Hallo das ist ein Test
+        //Test2
     }
 
 
