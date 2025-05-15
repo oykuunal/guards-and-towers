@@ -1,7 +1,5 @@
 package main;
 
-import piece.Piece;
-
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 

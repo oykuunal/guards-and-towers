@@ -1,7 +1,6 @@
 package test;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 
 import piece.*;
 import main.*;
@@ -10,14 +9,14 @@ public class BenchmarkTest {
 
     public static void main(String[] args) {
         System.out.println("Benchmarking Zuggenerator...\n");
-
-
         benchmarkStartstellung();
         benchmarkMittelspiel();
         benchmarkEndspiel();
-        //Hallo das ist ein Test
-        //Test6
-        //Test7
+
+        System.out.println();
+        System.out.println();
+        System.out.println();
+
     }
 
 
@@ -75,4 +74,7 @@ public class BenchmarkTest {
 
         System.out.printf("Endspiel (BLUE): %.3f s / 10000 Ausführungen\n", seconds);
     }
+
+
+
 }
