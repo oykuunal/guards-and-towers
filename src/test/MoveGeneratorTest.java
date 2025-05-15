@@ -1,12 +1,12 @@
 package test;
 
+import main.GamePanel;
+import main.Move;
+import main.MoveGenerator;
 import org.junit.Test;
 import static org.junit.Assert.*;
 import java.util.ArrayList;
 import piece.*;
-import main.GamePanel;
-import main.Move;
-import main.MoveGenerator;
 
 public class MoveGeneratorTest {
 
