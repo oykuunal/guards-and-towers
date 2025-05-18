@@ -13,10 +13,11 @@ public class AlphaBetaBenchmark {
 
     public static void main(String[] args) {
         ArrayList<ArrayList<Piece>> testPositions = new ArrayList<>();
-        testPositions.add(MinimaxBenchmark.loadStartPosition());
-        testPositions.add(MinimaxBenchmark.loadWinningTestPosition());
-        testPositions.add(MinimaxBenchmark.loadTowerRacePosition());
-        testPositions.add(MinimaxBenchmark.loadCustomTestPosition());
+        testPositions.add(MinimaxBenchmark.loadMidPosition());
+        testPositions.add(MinimaxBenchmark.loadEndPosition());
+        //testPositions.add(MinimaxBenchmark.loadWinningTestPosition());
+        //testPositions.add(MinimaxBenchmark.loadTowerRacePosition());
+        //testPositions.add(MinimaxBenchmark.loadCustomTestPosition());
 
         long totalTimeLimitMillis = 120_000;
         long globalStart = System.currentTimeMillis();
