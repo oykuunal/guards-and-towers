@@ -17,7 +17,8 @@ public class MinimaxBenchmark {
     public static void main(String[] args) {
         benchmarkEvaluationFunction();
         ArrayList<ArrayList<Piece>> testPositions = new ArrayList<>();
-        testPositions.add(loadStartPosition());
+        testPositions.add(loadMidPosition());
+        testPositions.add(loadEndPosition());
         //testPositions.add(loadWinningTestPosition());
         //testPositions.add(loadCustomTestPosition());
         //testPositions.add(loadTowerRacePosition());
@@ -27,7 +28,7 @@ public class MinimaxBenchmark {
 
         int testIndex = 1;
 
-        for (ArrayList<Piece> startPosition : testPositions) {
+        for (ArrayList<Piece> position : testPositions) {
             System.out.println("========== TEST POSITION " + testIndex + " ==========");
             System.out.println("DEPTH\tSCORE\t\tTIME(ms)\tNODES\t\tBEST MOVE");
 
@@ -42,7 +43,7 @@ public class MinimaxBenchmark {
 
                 Counter.nodes = 0;
                 long start = System.currentTimeMillis();
-                MinimaxResult result = minimaxWithBestMove(startPosition, depth, true, GamePanel.RED);
+                MinimaxResult result = minimaxWithBestMove(position, depth, true, GamePanel.RED);
                 long duration = System.currentTimeMillis() - start;
 
                 String moveStr = (result.bestMove != null) ? formatMove(result.bestMove) : "–";
@@ -114,35 +115,62 @@ public class MinimaxBenchmark {
      */
     public static String formatMove(Move move) {
         char fromFile = (char) ('A' + move.fromCol);
-        int fromRank = move.fromRow + 1;
+        int fromRank = 7 - move.fromRow;
         char toFile = (char) ('A' + move.toCol);
-        int toRank = move.toRow + 1;
+        int toRank = 7 - move.toRow;
         return String.format("%c%d-%c%d-%d", fromFile, fromRank, toFile, toRank, move.moveHeight);
     }
 
     /**
      * Sets up the initial board position (identical to GamePanel's setup).
      */
-    public static ArrayList<Piece> loadStartPosition() {
+    public static ArrayList<Piece> loadMidPosition() {
         ArrayList<Piece> pieces = new ArrayList<>();
-        pieces.add(new Guard(GamePanel.BLUE, 3, 6));
-        pieces.add(new Tower(GamePanel.BLUE, 0, 6, 1));
-        pieces.add(new Tower(GamePanel.BLUE, 1, 6, 1));
-        pieces.add(new Tower(GamePanel.BLUE, 2, 5, 1));
-        pieces.add(new Tower(GamePanel.BLUE, 3, 4, 1));
-        pieces.add(new Tower(GamePanel.BLUE, 4, 5, 1));
-        pieces.add(new Tower(GamePanel.BLUE, 5, 6, 1));
-        pieces.add(new Tower(GamePanel.BLUE, 6, 6, 1));
-
         pieces.add(new Guard(GamePanel.RED, 3, 0));
         pieces.add(new Tower(GamePanel.RED, 0, 0, 1));
-        pieces.add(new Tower(GamePanel.RED, 1, 0, 1));
-        pieces.add(new Tower(GamePanel.RED, 2, 1, 1));
-        pieces.add(new Tower(GamePanel.RED, 3, 2, 1));
-        pieces.add(new Tower(GamePanel.RED, 4, 1, 1));
-        pieces.add(new Tower(GamePanel.RED, 5, 0, 1));
-        pieces.add(new Tower(GamePanel.RED, 6, 0, 1));
+        pieces.add(new Tower(GamePanel.BLUE, 6, 2, 1));
+        pieces.add(new Tower(GamePanel.RED, 2, 4, 1));
+        pieces.add(new Tower(GamePanel.BLUE, 3, 4, 1));
+        pieces.add(new Guard(GamePanel.BLUE, 3, 6));
         return pieces;
+    }
+
+    public static ArrayList<Piece> loadEndPosition() {
+        ArrayList<Piece> pieces = new ArrayList<>();
+        pieces.add(new Guard(GamePanel.RED, 3, 0));
+        pieces.add(new Tower(GamePanel.BLUE, 2, 1, 1));
+        pieces.add(new Tower(GamePanel.BLUE, 4, 1, 1));
+        pieces.add(new Tower(GamePanel.BLUE, 5, 5, 1));
+        pieces.add(new Guard(GamePanel.BLUE, 4, 6));
+        return pieces;
+    }
+
+    public static void benchmarkEvaluationFunction() {
+        ArrayList<ArrayList<Piece>> testPositions = new ArrayList<>();
+        testPositions.add(loadMidPosition());
+        testPositions.add(loadEndPosition());
+        //testPositions.add(loadWinningTestPosition());
+        //testPositions.add(loadCustomTestPosition());
+        //testPositions.add(loadTowerRacePosition());
+
+        int repetitions = 10_000;
+        int testIndex = 1;
+
+        for (ArrayList<Piece> position : testPositions) {
+            long start = System.nanoTime();
+            int totalScore = 0;
+
+            for (int i = 0; i < repetitions; i++) {
+                totalScore += evaluate(position, GamePanel.RED); // or BLUE
+            }
+
+            long duration = System.nanoTime() - start;
+            double avgTimeMicros = duration / 1_000.0 / repetitions;
+
+            System.out.printf("Test Position %d → Total evals: %d | Avg time: %.2f µs | Example score: %d\n",
+                    testIndex, repetitions, avgTimeMicros, totalScore / repetitions);
+            testIndex++;
+        }
     }
 
     /**
@@ -158,7 +186,7 @@ public class MinimaxBenchmark {
         }
     }
 
-    public static ArrayList<Piece> loadWinningTestPosition() {
+    /*public static ArrayList<Piece> loadWinningTestPosition() {
         ArrayList<Piece> pieces = new ArrayList<>();
         // Red Guard one move from victory
         pieces.add(new Guard(GamePanel.RED, 3, 5));
@@ -193,33 +221,5 @@ public class MinimaxBenchmark {
         pieces.add(new Tower(GamePanel.BLUE, 5, 6, 1));
 
         return pieces;
-    }
-    public static void benchmarkEvaluationFunction() {
-        ArrayList<ArrayList<Piece>> testPositions = new ArrayList<>();
-        testPositions.add(loadStartPosition());
-        testPositions.add(loadWinningTestPosition());
-        testPositions.add(loadCustomTestPosition());
-        testPositions.add(loadTowerRacePosition());
-
-        int repetitions = 10_000;
-        int testIndex = 1;
-
-        for (ArrayList<Piece> position : testPositions) {
-            long start = System.nanoTime();
-            int totalScore = 0;
-
-            for (int i = 0; i < repetitions; i++) {
-                totalScore += evaluate(position, GamePanel.RED); // or BLUE
-            }
-
-            long duration = System.nanoTime() - start;
-            double avgTimeMicros = duration / 1_000.0 / repetitions;
-
-            System.out.printf("Test Position %d → Total evals: %d | Avg time: %.2f µs | Example score: %d\n",
-                    testIndex, repetitions, avgTimeMicros, totalScore / repetitions);
-            testIndex++;
-        }
-    }
-
-
+    }*/
 }
