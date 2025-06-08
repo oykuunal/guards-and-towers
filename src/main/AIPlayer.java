@@ -6,74 +6,43 @@ import java.util.ArrayList;
 
 public class AIPlayer {
 
-    private static final int MAX_DEPTH = 3;
+    private static final int MAX_DEPTH = 10;
+    private static Move[] pvArray = new Move[(MAX_DEPTH * MAX_DEPTH + MAX_DEPTH) / 2];
+
+    private static void movcpy(Move[] target, Move[] source, int startTarget, int startSource, int length) {
+        for (int i = 0; i < length; i++) {
+            target[startTarget + i] = source[startSource + i];
+        }
+    }
 
     /**
      * Main entry point for the AI to find the best move for the given color.
      */
     public static Move findBestMove(ArrayList<Piece> state, int color) {
-        Move bestMove = null;
-        int bestScore = Integer.MIN_VALUE;
         int alpha = Integer.MIN_VALUE;
         int beta = Integer.MAX_VALUE;
+        int depth = MAX_DEPTH;
+        int ply = 0;
+        int pvIndex = 0;
+        boolean maximizing = true;
 
-        ArrayList<Move> allMoves = MoveGenerator.generateMoves(state, color);
-        ArrayList<Move> attackMoves = new ArrayList<>();
+        // Call the new alphaBeta method to fill pvArray
+        alphaBeta(state, depth, alpha, beta, maximizing, color, ply, pvIndex);
 
-        // Filter for strong/valid attacking moves
-        for (Move move : allMoves) {
-            Piece target = findPieceAt(state, move.toCol, move.toRow);
-            if (target != null && target.color != color) {
-                if (move.piece instanceof piece.Tower && target instanceof piece.Tower) {
-                    if (move.moveHeight >= target.Height) {
-                        attackMoves.add(move);
-                    }
-                } else {
-                    attackMoves.add(move);
-                }
-            }
-        }
-
-        // Prefer attack moves if any, else consider all moves
-        ArrayList<Move> consideredMoves = attackMoves.isEmpty() ? allMoves : attackMoves;
-
-        for (Move move : consideredMoves) {
-            ArrayList<Piece> clonedState = deepClone(state);
-            ArrayList<Piece> newState = GameSimulator.simulateMove(clonedState, move);
-
-            // Prioritize instant win by reaching enemy base with a guard
-            if (move.piece instanceof piece.Guard) {
-                if ((move.piece.color == GamePanel.RED && move.toCol == 3 && move.toRow == 6) ||
-                        (move.piece.color == GamePanel.BLUE && move.toCol == 3 && move.toRow == 0)) {
-                    return move;
-                }
-            }
-
-            // Heuristic bonuses
-            int bonus = 0;
-            bonus += detectCapture(state, newState, color) ? 500 : 0;
-            bonus += detectStacking(state, newState, color) ? 100 : 0;
-            bonus += detectProactiveStacking(state, move) ? 200 : 0;
-            bonus += detectTowerKill(move, state) ? 300 : 0;
-
-            // Recursive evaluation using alpha-beta pruning
-            int score = bonus + alphaBeta(newState, MAX_DEPTH - 1, alpha, beta, false, color);
-            if (score > bestScore) {
-                bestScore = score;
-                bestMove = move;
-            }
-        }
-
-        return bestMove;
+        // Return the best move from principal variation
+        return pvArray[0];
     }
 
     /**
      * Alpha-beta pruning to evaluate a game state recursively.
      */
-    private static int alphaBeta(ArrayList<Piece> state, int depth, int alpha, int beta, boolean maximizing, int color) {
+    public static int alphaBeta(ArrayList<Piece> state, int depth, int alpha, int beta, boolean maximizing, int color, int ply, int pvIndex) {
         if (depth == 0 || GameSimulator.isGameOver(state)) {
             return Evaluation.evaluate(state, color);
         }
+
+        pvArray[pvIndex] = null; // no PV yet
+        int pvNextIndex = pvIndex + MAX_DEPTH - ply;
 
         int bestScore = maximizing ? Integer.MIN_VALUE : Integer.MAX_VALUE;
         int nextColor = (color == GamePanel.BLUE) ? GamePanel.RED : GamePanel.BLUE;
@@ -82,14 +51,27 @@ public class AIPlayer {
             ArrayList<Piece> clonedState = deepClone(state);
             ArrayList<Piece> newState = GameSimulator.simulateMove(clonedState, move);
 
-            int score = alphaBeta(newState, depth - 1, alpha, beta, !maximizing, color);
+            int score = alphaBeta(newState, depth - 1, -beta, -alpha, !maximizing, color, ply + 1, pvNextIndex);
+            score = -score;
 
             if (maximizing) {
-                bestScore = Math.max(score, bestScore);
-                alpha = Math.max(alpha, score);
+                if (score > bestScore) {
+                    bestScore = score;
+                }
+                if (score > alpha) {
+                    alpha = score;
+                    pvArray[pvIndex] = move;
+                    movcpy(pvArray, pvArray, pvIndex + 1, pvNextIndex, MAX_DEPTH - ply - 1);
+                }
             } else {
-                bestScore = Math.min(score, bestScore);
-                beta = Math.min(beta, score);
+                if (score < bestScore) {
+                    bestScore = score;
+                }
+                if (score < beta) {
+                    beta = score;
+                    pvArray[pvIndex] = move;
+                    movcpy(pvArray, pvArray, pvIndex + 1, pvNextIndex, MAX_DEPTH - ply - 1);
+                }
             }
 
             if (beta <= alpha) break; // pruning
@@ -97,7 +79,6 @@ public class AIPlayer {
 
         return bestScore;
     }
-
     /**
      * Utility method to deep clone the list of pieces.
      */
