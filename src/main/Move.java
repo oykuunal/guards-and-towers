@@ -17,4 +17,16 @@ public class Move {
         this.toRow = toRow;
         this.moveHeight = moveHeight;
     }
+
+    @Override
+    public String toString() {
+        return "Move{" +
+                "piece=" + piece.toString() +
+                ", fromCol=" + fromCol +
+                ", fromRow=" + fromRow +
+                ", toCol=" + toCol +
+                ", toRow=" + toRow +
+                ", moveHeight=" + moveHeight +
+                '}';
+    }
 }

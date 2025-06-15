@@ -173,7 +173,7 @@ public class GamePanel extends JPanel implements Runnable {
                 if (currentColor == BLUE && !gameover && !aiRunning) {
                     aiRunning = true;
                     new javax.swing.Timer(500, e -> {
-                        Move bestMove = AIPlayer.findBestMove(pieces, BLUE);
+                        Move bestMove = AIPlayer.findBestMoveManaged(pieces, BLUE);
                         if (bestMove != null) {
                             GameSimulator.applyMove(pieces, bestMove);
                             copyPieces(pieces, simPieces);
