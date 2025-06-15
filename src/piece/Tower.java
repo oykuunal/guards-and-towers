@@ -64,4 +64,15 @@ public class Tower extends Piece {
 
         return false;
     }
+
+    @Override
+    public String toString() {
+        String str = "Tower{" + "color=";
+        if (color == 0) {
+            str += " Blue";
+        } else {
+            str += " Red";
+        }
+        return str + '}';
+    }
 }

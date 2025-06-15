@@ -21,7 +21,7 @@ public class Move {
     @Override
     public String toString() {
         return "Move{" +
-                "piece=" + piece +
+                "piece=" + piece.toString() +
                 ", fromCol=" + fromCol +
                 ", fromRow=" + fromRow +
                 ", toCol=" + toCol +

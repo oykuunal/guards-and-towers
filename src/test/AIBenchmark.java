@@ -93,7 +93,7 @@ import java.util.ArrayList;
 public class AIBenchmark {
 
     public static void main(String[] args) {
-        runTest("Early Game", createInitialState());
+        runTest("Early Game", createStartGameState());
         runTest("Mid Game", createMidGameState());
         runTest("End Game", createEndGameState());
         runTest("Last Game", createLastGameState());
@@ -137,7 +137,7 @@ public class AIBenchmark {
         return state;
     }*/
 
-    public static ArrayList<Piece> createInitialState() {
+    public static ArrayList<Piece> createStartGameState() {
         ArrayList<Piece> pieces = new ArrayList<>();
 
         // Blue Team
@@ -164,7 +164,7 @@ public class AIBenchmark {
     }
 
     private static ArrayList<Piece> createMidGameState() {
-        ArrayList<Piece> state = createInitialState();
+        ArrayList<Piece> state = createStartGameState();
 
         // RED taşları azalt
         state.removeIf(p -> p.color == 1);
@@ -190,7 +190,7 @@ public class AIBenchmark {
     }*/
 
     private static ArrayList<Piece> createEndGameState() {
-        ArrayList<Piece> state = createInitialState();
+        ArrayList<Piece> state = createStartGameState();
 
         // Tüm RED taşları kaldır
         state.removeIf(p -> p.color == 1);
@@ -202,7 +202,7 @@ public class AIBenchmark {
     }
 
     private static ArrayList<Piece> createLastGameState() {
-        ArrayList<Piece> state = createInitialState();
+        ArrayList<Piece> state = createStartGameState();
 
         // 🔴 Tüm RED taşları kaldır (rakip olmasın)
         state.removeIf(p -> p.color == 1);

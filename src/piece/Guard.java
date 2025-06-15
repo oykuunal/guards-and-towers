@@ -32,4 +32,15 @@ public class Guard extends Piece {
         }
         return false;
     }
+
+    @Override
+    public String toString() {
+        String str = "Guard{" + "color=";
+        if (color == 0) {
+            str += " Blue";
+        } else {
+            str += " Red";
+        }
+        return str + '}';
+    }
 }
