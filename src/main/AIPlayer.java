@@ -3,11 +3,21 @@ package main;
 import piece.Piece;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class AIPlayer {
 
     private static final int MAX_DEPTH = 10;
+    private static final int MAX_TABLE_SIZE = 10000;
     private static Move[] pvArray = new Move[(MAX_DEPTH * MAX_DEPTH + MAX_DEPTH) / 2];
+
+    private static final Map<Long, Integer> transpositionTable = new LinkedHashMap<>(MAX_TABLE_SIZE, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, Integer> eldest) {
+            return size() > MAX_TABLE_SIZE;
+        }
+    };
 
     private static void movcpy(Move[] target, Move[] source, int startTarget, int startSource, int length) {
         for (int i = 0; i < length; i++) {
@@ -18,31 +28,141 @@ public class AIPlayer {
     /**
      * Main entry point for the AI to find the best move for the given color.
      */
-    public static Move findBestMove(ArrayList<Piece> state, int color) {
-        int alpha = Integer.MIN_VALUE;
-        int beta = Integer.MAX_VALUE;
-        int depth = MAX_DEPTH;
-        int ply = 0;
-        int pvIndex = 0;
-        boolean maximizing = true;
+    public static Move findBestMoveManaged(ArrayList<Piece> state, int color) {
+        Move bestMove = null;
+        int bestScore = Integer.MIN_VALUE;
 
-        // Call the new alphaBeta method to fill pvArray
-        alphaBeta(state, depth, alpha, beta, maximizing, color, ply, pvIndex);
+        int phase = evaluateGamePhase(state);
+        int complexity = estimateComplexity(state, color);
+        long timeLimit = allocateTimePerMove(state, color, phase, 10); // estimated 10 moves left
 
-        // Return the best move from principal variation
-        return pvArray[0];
+        System.out.println("[Zeitmanagement] Phase = " + phase + ", Complexity = " + complexity + ", Allocated TimeLimit (ms) = " + (timeLimit / 1_000_000));
+
+        long startTime = System.nanoTime();
+        int maxDepth = 1;
+
+        while (System.nanoTime() - startTime < timeLimit) {
+            Move currentBest = null;
+            int currentBestScore = Integer.MIN_VALUE;
+
+            ArrayList<Move> allMoves = MoveGenerator.generateMoves(state, color);
+            ArrayList<Move> attackMoves = new ArrayList<>();
+
+            for (Move move : allMoves) {
+                Piece target = findPieceAt(state, move.toCol, move.toRow);
+                if (target != null && target.color != color) {
+                    if (move.piece instanceof piece.Tower && target instanceof piece.Tower) {
+                        if (move.moveHeight >= target.Height) {
+                            attackMoves.add(move);
+                        }
+                    } else {
+                        attackMoves.add(move);
+                    }
+                }
+            }
+
+            ArrayList<Move> consideredMoves = attackMoves.isEmpty() ? allMoves : attackMoves;
+
+            for (Move move : consideredMoves) {
+                if (System.nanoTime() - startTime >= timeLimit * 0.9) break;
+
+                ArrayList<Piece> clonedState = deepClone(state);
+                ArrayList<Piece> newState = GameSimulator.simulateMove(clonedState, move);
+
+                int bonus = 0;
+                bonus += detectCapture(state, newState, color) ? 500 : 0;
+                bonus += detectStacking(state, newState, color) ? 100 : 0;
+                bonus += detectProactiveStacking(state, move) ? 200 : 0;
+                bonus += detectTowerKill(move, state) ? 300 : 0;
+
+                long deadlineTime = startTime + timeLimit;
+                int score = alphaBeta(newState, maxDepth - 1, Integer.MIN_VALUE, Integer.MAX_VALUE, false, color, deadlineTime);
+                score += bonus;
+
+                if (score > currentBestScore) {
+                    currentBestScore = score;
+                    currentBest = move;
+                }
+
+                if (System.nanoTime() - startTime >= timeLimit * 0.95) break;
+            }
+
+            if (System.nanoTime() - startTime < timeLimit && currentBest != null) {
+                bestMove = currentBest;
+                bestScore = currentBestScore;
+            }
+
+            maxDepth++;
+        }
+
+        return bestMove;
     }
+
+    public static int estimateComplexity(ArrayList<Piece> state, int color) {
+        int moveCount = MoveGenerator.generateMoves(state, color).size();
+        int pieceCount = 0;
+
+        for (Piece piece : state) {
+            if (piece.color == color) {
+                pieceCount++;
+            }
+        }
+
+        return moveCount + pieceCount;
+    }
+
+    private static long allocateTimePerMove(ArrayList<Piece> state, int color, int phase, int estimatedMovesLeft) {
+        long totalTime;
+        if (phase == 0) totalTime = 60_000_000_000L;
+        else if (phase == 1) totalTime = 30_000_000_000L;
+        else totalTime = 20_000_000_000L;
+
+        int complexity = estimateComplexity(state, color);
+
+        double multiplier;
+        if (complexity < 10) multiplier = 0.5;
+        else if (complexity < 20) multiplier = 1.0;
+        else multiplier = 1.5;
+
+        long baseTime = totalTime / estimatedMovesLeft;
+        long allocatedTime = (long)(baseTime * multiplier);
+
+        return Math.min(allocatedTime, 2_500_000_000L); // max 2.5s per move
+    }
+
+    public static int evaluateGamePhase(ArrayList<Piece> state) {
+        int totalPieces = state.size();
+        if (totalPieces >= 20) return 0;      // Early game
+        else if (totalPieces >= 10) return 1; // Mid game
+        else return 2;                        // End game
+    }
+
 
     /**
      * Alpha-beta pruning to evaluate a game state recursively.
      */
-    public static int alphaBeta(ArrayList<Piece> state, int depth, int alpha, int beta, boolean maximizing, int color, int ply, int pvIndex) {
-        if (depth == 0 || GameSimulator.isGameOver(state)) {
+    private static int alphaBeta(ArrayList<Piece> state, int depth, int alpha, int beta, boolean maximizing, int color, long deadlineTime) {
+        if (System.nanoTime() > deadlineTime) {
             return Evaluation.evaluate(state, color);
         }
 
-        pvArray[pvIndex] = null; // no PV yet
-        int pvNextIndex = pvIndex + MAX_DEPTH - ply;
+        long hash = ZobristHasher.hash(state);
+        if (transpositionTable.containsKey(hash)) {
+            return transpositionTable.get(hash);
+        }
+
+        if (depth == 0 || GameSimulator.isGameOver(state)) {
+            int eval = Evaluation.evaluate(state, color);
+            transpositionTable.put(hash, eval);
+            return eval;
+        }
+
+        if (depth >= 3 && maximizing) {
+            int nullEval = alphaBeta(state, depth - 2, alpha, beta, false, color, deadlineTime);
+            if (nullEval >= beta) {
+                return nullEval;
+            }
+        }
 
         int bestScore = maximizing ? Integer.MIN_VALUE : Integer.MAX_VALUE;
         int nextColor = (color == GamePanel.BLUE) ? GamePanel.RED : GamePanel.BLUE;
@@ -51,34 +171,23 @@ public class AIPlayer {
             ArrayList<Piece> clonedState = deepClone(state);
             ArrayList<Piece> newState = GameSimulator.simulateMove(clonedState, move);
 
-            int score = alphaBeta(newState, depth - 1, -beta, -alpha, !maximizing, color, ply + 1, pvNextIndex);
-            score = -score;
+            int score = alphaBeta(newState, depth - 1, alpha, beta, !maximizing, color, deadlineTime);
 
             if (maximizing) {
-                if (score > bestScore) {
-                    bestScore = score;
-                }
-                if (score > alpha) {
-                    alpha = score;
-                    pvArray[pvIndex] = move;
-                    movcpy(pvArray, pvArray, pvIndex + 1, pvNextIndex, MAX_DEPTH - ply - 1);
-                }
+                bestScore = Math.max(score, bestScore);
+                alpha = Math.max(alpha, score);
             } else {
-                if (score < bestScore) {
-                    bestScore = score;
-                }
-                if (score < beta) {
-                    beta = score;
-                    pvArray[pvIndex] = move;
-                    movcpy(pvArray, pvArray, pvIndex + 1, pvNextIndex, MAX_DEPTH - ply - 1);
-                }
+                bestScore = Math.min(score, bestScore);
+                beta = Math.min(beta, score);
             }
 
-            if (beta <= alpha) break; // pruning
+            if (beta <= alpha) break;
         }
 
+        transpositionTable.put(hash, bestScore);
         return bestScore;
     }
+
     /**
      * Utility method to deep clone the list of pieces.
      */
