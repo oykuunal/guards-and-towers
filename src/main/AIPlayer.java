@@ -1,6 +1,7 @@
 package main;
 
 import piece.Piece;
+import test.AlphaBetaBenchmark;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -142,6 +143,8 @@ public class AIPlayer {
      * Alpha-beta pruning to evaluate a game state recursively.
      */
     private static int alphaBeta(ArrayList<Piece> state, int depth, int alpha, int beta, boolean maximizing, int color, long deadlineTime) {
+        AlphaBetaBenchmark.Counter.nodes++; // direkt am Anfang jeder alphaBeta-Methode
+
         if (System.nanoTime() > deadlineTime) {
             return Evaluation.evaluate(state, color);
         }
@@ -268,4 +271,86 @@ public class AIPlayer {
         }
         return null;
     }
+
+    //TranspositionTable without TimeManagement for Testing
+
+    /**
+     * Find the best move using a fixed search depth (no time management) and transposition table.
+     */
+    public static Move findBestMoveFixedDepth(ArrayList<Piece> state, int color, int depth) {
+        pvArray = new Move[(MAX_DEPTH * MAX_DEPTH + MAX_DEPTH) / 2]; // reset PV array
+        transpositionTable.clear(); // Optionally clear TT before each search
+
+        int alpha = Integer.MIN_VALUE;
+        int beta = Integer.MAX_VALUE;
+        int ply = 0;
+        int pvIndex = 0;
+        boolean maximizing = true;
+
+        alphaBetaFixedDepth(state, depth, alpha, beta, maximizing, color, ply, pvIndex);
+
+        return pvArray[0];
+    }
+
+    /**
+     * Alpha-beta with fixed depth and transposition table. No time check!
+     */
+    private static int alphaBetaFixedDepth(ArrayList<Piece> state, int depth, int alpha, int beta, boolean maximizing, int color, int ply, int pvIndex) {
+        test.AlphaBetaBenchmark.Counter.nodes++; // For benchmarking node count
+
+        // 1. Transposition Table Lookup (Hash)
+       long hash = ZobristHasher.hash(state); // Wenn du einen eigenen Hash verwendest, dann anpassen!
+        if (transpositionTable.containsKey(hash)) {
+            return transpositionTable.get(hash);
+        }
+
+        // 2. Leaf node / Game Over
+        if (depth == 0 || GameSimulator.isGameOver(state)) {
+            int eval = Evaluation.evaluate(state, color);
+            transpositionTable.put(hash, eval); // Store result
+            return eval;
+        }
+
+        // 3. Standard Alpha-Beta-Pruning
+        pvArray[pvIndex] = null; // no PV yet
+        int pvNextIndex = pvIndex + MAX_DEPTH - ply;
+
+        int bestScore = maximizing ? Integer.MIN_VALUE : Integer.MAX_VALUE;
+        int nextColor = (color == GamePanel.BLUE) ? GamePanel.RED : GamePanel.BLUE;
+
+        for (Move move : MoveGenerator.generateMoves(state, maximizing ? color : nextColor)) {
+            ArrayList<Piece> clonedState = deepClone(state);
+            ArrayList<Piece> newState = GameSimulator.simulateMove(clonedState, move);
+
+            int score = alphaBetaFixedDepth(newState, depth - 1, -beta, -alpha, !maximizing, color, ply + 1, pvNextIndex);
+            score = -score;
+
+            if (maximizing) {
+                if (score > bestScore) {
+                    bestScore = score;
+                }
+                if (score > alpha) {
+                    alpha = score;
+                    pvArray[pvIndex] = move;
+                    movcpy(pvArray, pvArray, pvIndex + 1, pvNextIndex, MAX_DEPTH - ply - 1);
+                }
+            } else {
+                if (score < bestScore) {
+                    bestScore = score;
+                }
+                if (score < beta) {
+                    beta = score;
+                    pvArray[pvIndex] = move;
+                    movcpy(pvArray, pvArray, pvIndex + 1, pvNextIndex, MAX_DEPTH - ply - 1);
+                }
+            }
+
+            if (beta <= alpha) break;
+        }
+
+        transpositionTable.put(hash, bestScore); // Store in TT
+        return bestScore;
+    }
+
+
 }
