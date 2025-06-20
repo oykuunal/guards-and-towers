@@ -82,7 +82,6 @@ package test;
 
 import main.AIPlayer;
 import main.GamePanel;
-import main.GameSimulator;
 import main.Move;
 import piece.Guard;
 import piece.Piece;
@@ -90,7 +89,7 @@ import piece.Tower;
 
 import java.util.ArrayList;
 
-public class AIBenchmark {
+public class ZeitmanagementTest {
 
     public static void main(String[] args) {
         runTest("Early Game", createStartGameState());
