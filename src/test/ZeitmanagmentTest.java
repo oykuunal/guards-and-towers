@@ -7,7 +7,7 @@ import piece.Piece;
 
 import java.util.ArrayList;
 
-public class AIBenchmark {*/
+public class ZeitmanagmentTest {*/
 
     /*public static void main(String[] args) {
         int testRuns = 5;
