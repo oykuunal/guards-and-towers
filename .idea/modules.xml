@@ -2,6 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
+      <module fileurl="file://$USER_HOME$/Desktop/ki-projekt-gruppe-o4/gat-gameserver/gat-gameserver.iml" filepath="$USER_HOME$/Desktop/ki-projekt-gruppe-o4/gat-gameserver/gat-gameserver.iml" />
       <module fileurl="file://$PROJECT_DIR$/ki-projekt-gruppe-o.iml" filepath="$PROJECT_DIR$/ki-projekt-gruppe-o.iml" />
     </modules>
   </component>
