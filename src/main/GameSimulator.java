@@ -72,7 +72,6 @@ public class GameSimulator {
     }
 
     public static void applyMove(ArrayList<Piece> pieces, Move move) {
-        System.out.println("applyMove was called!");
 
         Piece target = findPieceAt(pieces, move.toCol, move.toRow);
         int prevHeight = move.piece.Height;
@@ -173,4 +172,26 @@ public class GameSimulator {
         }
         return copy;
     }
+    public static int checkWinner(ArrayList<Piece> state) {
+        boolean redGuardAlive = false;
+        boolean blueGuardAlive = false;
+
+        for (Piece piece : state) {
+            if (piece instanceof Guard) {
+                if (piece.color == GamePanel.RED) {
+                    redGuardAlive = true;
+                    if (piece.col == 3 && piece.row == 6) return GamePanel.RED; // Red wins
+                }
+                if (piece.color == GamePanel.BLUE) {
+                    blueGuardAlive = true;
+                    if (piece.col == 3 && piece.row == 0) return GamePanel.BLUE; // Blue wins
+                }
+            }
+        }
+
+        if (!redGuardAlive) return GamePanel.BLUE;
+        if (!blueGuardAlive) return GamePanel.RED;
+        return -1; // No winner yet
+    }
+
 }

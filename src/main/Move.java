@@ -30,4 +30,6 @@ public class Move {
 
         return String.format("%c%d-%c%d-%d", fromColChar, fromRowBoard, toColChar, toRowBoard, moveHeight);
     }
+
 }
+

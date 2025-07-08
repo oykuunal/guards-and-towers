@@ -42,7 +42,6 @@ public class AIPlayer {
         Move pieceEscape = null;
         Move bestAttackGuard = null;
         Move safeAttack = null;
-        Move protectiveAttack = null;
         Move earlyTowerMove = null;
         Move goodTowerMove = null;
         Move safeFallback = null;
@@ -51,84 +50,118 @@ public class AIPlayer {
         ArrayList<Move> allMoves = MoveGenerator.generateMoves(state, color);
         int phase = evaluateGamePhase(state);
 
-        // Step 1: Find all our endangered pieces
-        ArrayList<Piece> endangered = new ArrayList<>();
-        for (Piece p : state) {
-            if (p.color == color && isDangerousPosition(state, p.col, p.row, color)) {
-                endangered.add(p);
-            }
-        }
-
-        // Step 2: Try to find a protective attack move (preventing future attack)
-        for (Move move : allMoves) {
-            Piece target = findPieceAt(state, move.toCol, move.toRow);
-            if (target != null && target.color != color) {
-                for (Piece friendly : endangered) {
-                    ArrayList<Move> enemyMoves = MoveGenerator.generateMoves(state, target.color);
-                    for (Move em : enemyMoves) {
-                        if (em.toCol == friendly.col && em.toRow == friendly.row) {
-                            // target threatens our endangered piece → neutralize it
-                            ArrayList<Piece> clonedState = deepClone(state);
-                            ArrayList<Piece> newState = GameSimulator.simulateMove(clonedState, move);
-                            if (!isDangerousPosition(newState, move.toCol, move.toRow, color)) {
-                                protectiveAttack = move;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         for (Move move : allMoves) {
             Piece target = findPieceAt(state, move.toCol, move.toRow);
             boolean inDangerBefore = isDangerousPosition(state, move.fromCol, move.fromRow, color);
+
             ArrayList<Piece> clonedState = deepClone(state);
             ArrayList<Piece> newState = GameSimulator.simulateMove(clonedState, move);
+
             boolean inDangerAfter = isDangerousPosition(newState, move.toCol, move.toRow, color);
 
+
+            // 1. Guard escape from danger
             if (move.piece instanceof Guard && inDangerBefore && !inDangerAfter) {
                 guardEscape = move;
                 continue;
             }
+
+            // 2. Attack opponent Guard (avoid danger)
             if (target instanceof Guard && target.color != color && !inDangerAfter) {
                 bestAttackGuard = move;
                 continue;
             }
+            // 3. Other pieces escape from danger if possible
             if (inDangerBefore && !inDangerAfter && !(move.piece instanceof Guard)) {
                 pieceEscape = move;
                 continue;
             }
+
+            // 4. Safe attack on opponent pieces (with valid tower attack conditions)
             if (target != null && target.color != color && !inDangerAfter) {
-                safeAttack = move;
-                continue;
+                if (move.piece instanceof Tower) {
+                    int dx = Math.abs(move.fromCol - move.toCol);
+                    int dy = Math.abs(move.fromRow - move.toRow);
+                    int dist = dx + dy;
+
+                    // Check if the distance is within attack range
+                    if (dist <= move.piece.Height) {
+                        if (target instanceof Tower) {
+                            if (move.piece.Height >= target.Height) {
+                                safeAttack = move;
+                                continue;
+                            }
+                        } else {
+                            // Attacking a Guard
+                            safeAttack = move;
+                            continue;
+                        }
+                    }
+                } else {
+                    // For non-Tower pieces
+                    safeAttack = move;
+                    continue;
+                }
             }
+
+
+            // 5. Early game: promote tower movement forward
             if (phase == 0 && move.piece instanceof Tower && !inDangerAfter) {
-                boolean forward = (color == GamePanel.RED && move.toRow > move.fromRow) ||
+                boolean movingForward = (color == GamePanel.RED && move.toRow > move.fromRow) ||
                         (color == GamePanel.BLUE && move.toRow < move.fromRow);
-                if (forward) {
+
+                if (movingForward) {
                     earlyTowerMove = move;
                     continue;
                 }
             }
+
+            // 6. Tower stacking/center building safely
             if (move.piece instanceof Tower && !inDangerAfter) {
                 boolean stacking = detectProactiveStacking(state, move);
-                boolean center = move.toCol >= 2 && move.toCol <= 4 && move.toRow >= 2 && move.toRow <= 4;
-                if (stacking || center) {
+                boolean centerField = move.toCol >= 2 && move.toCol <= 4 && move.toRow >= 2 && move.toRow <= 4;
+
+                if (stacking || centerField) {
                     goodTowerMove = move;
                     continue;
                 }
             }
+
+            // 7. Safe fallback
             if (!inDangerAfter) {
                 safeFallback = move;
                 continue;
             }
+
+            // 8. Risky fallback
             riskyFallback = move;
+
+        }
+        // Reactive defense: attack enemy that is threatening our piece
+        for (Piece ally : state) {
+            if (ally.color != color) continue;
+            if (!isDangerousPosition(state, ally.col, ally.row, color)) continue;
+
+            for (Move move : allMoves) {
+                Piece target = findPieceAt(state, move.toCol, move.toRow);
+                if (target == null || target.color == color) continue;
+
+                // Can this move kill a piece threatening our endangered ally?
+                ArrayList<Piece> simState = deepClone(state);
+                ArrayList<Piece> newSimState = GameSimulator.simulateMove(simState, move);
+
+                boolean stillThreatens = isThreateningPiece(newSimState, ally.col, ally.row, color);
+                boolean safeAfter = !isDangerousPosition(newSimState, move.toCol, move.toRow, color);
+
+                if (!stillThreatens && safeAfter) {
+                    return move;
+                }
+            }
         }
 
-        // Order of priority
+// Prio: Guard escape > Attack Guard > Safe Attack > Early Towers > Other Piece escape > Good Towers > Safe Fallback > Risky Move
         if (guardEscape != null) return guardEscape;
         if (bestAttackGuard != null) return bestAttackGuard;
-        if (protectiveAttack != null) return protectiveAttack;
         if (safeAttack != null) return safeAttack;
         if (earlyTowerMove != null) return earlyTowerMove;
         if (pieceEscape != null) return pieceEscape;
@@ -138,7 +171,6 @@ public class AIPlayer {
 
         return null;
     }
-
 
 
     private static boolean detectCapture(ArrayList<Piece> before, ArrayList<Piece> after, int color) {
@@ -414,7 +446,16 @@ public class AIPlayer {
         transpositionTable.put(hash, bestScore); // Store in TT
         return bestScore;
     }
-
-
+    private static boolean isThreateningPiece(ArrayList<Piece> state, int col, int row, int friendlyColor) {
+        for (Piece p : state) {
+            if (p.color != friendlyColor) {
+                ArrayList<Move> enemyMoves = MoveGenerator.generateMoves(state, p.color);
+                for (Move m : enemyMoves) {
+                    if (m.toCol == col && m.toRow == row) return true;
+                }
+            }
+        }
+        return false;
+    }
 
 }
