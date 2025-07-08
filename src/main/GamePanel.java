@@ -173,7 +173,19 @@ public class GamePanel extends JPanel implements Runnable {
                 if (currentColor == BLUE && !gameover && !aiRunning) {
                     aiRunning = true;
                     new javax.swing.Timer(500, e -> {
-                        Move bestMove = AIPlayer.findBestMoveManaged(pieces, BLUE);
+
+                        Move bestMove = null;
+
+                        if (AIPlayer.evaluateGamePhase(pieces) == 0) {
+                            bestMove = MCTS.getOpeningMove(pieces, BLUE, 50); // Low for fast UI
+                            System.out.println("[MCTS] Opening Move: " + bestMove);
+                        }
+
+                        if (bestMove == null) {
+                            bestMove = AIPlayer.findBestMoveManaged(pieces, BLUE);
+                            System.out.println("[AI] AlphaBeta Move: " + bestMove);
+                        }
+
                         if (bestMove != null) {
                             GameSimulator.applyMove(pieces, bestMove);
                             copyPieces(pieces, simPieces);
@@ -186,6 +198,7 @@ public class GamePanel extends JPanel implements Runnable {
                         ((javax.swing.Timer) e.getSource()).stop();
                     }).start();
                 }
+
             }
         }
     }
@@ -310,4 +323,6 @@ public class GamePanel extends JPanel implements Runnable {
             g2.drawString(s, 730, 350);
         }
     }
+
+
 }

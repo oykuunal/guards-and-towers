@@ -20,13 +20,16 @@ public class Move {
 
     @Override
     public String toString() {
-        return "Move{" +
-                "piece=" + piece.toString() +
-                ", fromCol=" + fromCol +
-                ", fromRow=" + fromRow +
-                ", toCol=" + toCol +
-                ", toRow=" + toRow +
-                ", moveHeight=" + moveHeight +
-                '}';
+        // Convert column number to letter: 0 → A, 1 → B, ...
+        char fromColChar = (char) ('A' + fromCol);
+        char toColChar = (char) ('A' + toCol);
+
+        // Convert row: 0 (top) to 6 (bottom) → 7 (top) to 1 (bottom)
+        int fromRowBoard = 7 - fromRow;  // Top row is 0, maps to 7
+        int toRowBoard = 7 - toRow;
+
+        return String.format("%c%d-%c%d-%d", fromColChar, fromRowBoard, toColChar, toRowBoard, moveHeight);
     }
+
 }
+

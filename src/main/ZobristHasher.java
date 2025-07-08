@@ -41,4 +41,3 @@ public class ZobristHasher {
         return base + 9; // fallback
     }
 }
-

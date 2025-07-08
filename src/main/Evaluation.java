@@ -10,92 +10,115 @@ public class Evaluation {
 
     public static int evalCalls = 0;
 
-    /**
-     * Simple evaluation function.
-     * Gives points for piece type, guard advancement, and tower height.
-     */
-    public static int evaluateSimple(ArrayList<Piece> state, int color) {
+    private static final int[][] TOWER_PST = {
+            {10, 15, 20, 20, 20, 15, 10},
+            {15, 25, 30, 30, 30, 25, 15},
+            {20, 30, 40, 40, 40, 30, 20},
+            {20, 30, 40, 50, 40, 30, 20},
+            {20, 30, 40, 40, 40, 30, 20},
+            {15, 25, 30, 30, 30, 25, 15},
+            {10, 15, 20, 20, 20, 15, 10},
+    };
+
+    public static int evaluate(ArrayList<Piece> state, int color) {
         evalCalls++;
         int score = 0;
 
+        Piece myGuard = null;
+        Piece opponentGuard = null;
+        int myPieces = 0;
+        int opponentPieces = 0;
+        int totalTowerHeight = 0;
+
         for (Piece p : state) {
             if (p.color == color) {
-                if (p instanceof Guard) {
-                    // Reward guards moving forward
-                    int forward = (color == GamePanel.BLUE) ? (6 - p.row) : p.row;
-                    score += 100 + forward * 10;
-                } else if (p instanceof Tower) {
-                    // Tower score based on height
-                    score += p.Height * 20;
-                }
+                myPieces++;
+                if (p instanceof Guard) myGuard = p;
+                if (p instanceof Tower) totalTowerHeight += p.Height;
             } else {
-                // Penalize opponent presence
-                score -= 30;
+                opponentPieces++;
+                if (p instanceof Guard) opponentGuard = p;
             }
         }
 
-        return score;
-    }
+        if (myGuard == null || myPieces == 0) return Integer.MIN_VALUE + 1;
+        if (opponentGuard == null || opponentPieces == 0) return Integer.MAX_VALUE;
 
-    /**
-     * More advanced evaluation function.
-     * Considers survival, position, central control, tower power, and endgame conditions.
-     */
-    public static int evaluate(ArrayList<Piece> state, int color) {
-        int score = 0;
-        int myGuardMoves = 0;
-
-        boolean opponentGuardAlive = false;
-        boolean myGuardAlive = false;
-
-        int myTowerPower = 0;
-        int myPieceCount = 0;
-        int opponentPieceCount = 0;
-
-        // Count pieces, check survival, and accumulate tower power
-        for (Piece p : state) {
-            if (p.color == color) {
-                myPieceCount++;
-                if (p instanceof Tower) {
-                    myTowerPower += p.Height * p.Height;
-                }
-                if (p instanceof Guard) {
-                    myGuardAlive = true;
-                }
-            } else {
-                opponentPieceCount++;
-                if (p instanceof Guard) {
-                    opponentGuardAlive = true;
-                }
-            }
-        }
-
-        // Losing state: no guards or no pieces left
-        if (!myGuardAlive || myPieceCount == 0) return Integer.MIN_VALUE + 1;
-
-        // Winning state: opponent has no guards or no pieces left
-        if (!opponentGuardAlive || opponentPieceCount == 0) return Integer.MAX_VALUE;
-
-        // Piece-based scoring with bonuses
         for (Piece p : state) {
             int value = 0;
 
             if (p instanceof Guard) {
-                value = 400; // Base guard value
-                int forward = (color == GamePanel.BLUE) ? (6 - p.row) : p.row;
-                value += forward * 10; // Reward for forward positioning
-            } else if (p instanceof Tower) {
-                value = 50 * p.Height; // Tower value based on height
-                if (p.col >= 2 && p.col <= 4) value += 10; // Central column bonus
+                value = 1000;
+                int forward = (p.color == GamePanel.BLUE) ? (6 - p.row) : p.row;
+                value += forward * 20;
+
+                if (p.color == color && opponentGuard != null) {
+                    int distToGoal = Math.abs(p.row - ((color == GamePanel.BLUE) ? 0 : 6));
+                    value += (6 - distToGoal) * 40;
+                }
             }
 
-            score += (p.color == color) ? value : -value;
+            if (p instanceof Tower) {
+                value = 100 * p.Height;
+                value += TOWER_PST[p.row][p.col];
+                if (p.col >= 2 && p.col <= 4 && p.row >= 2 && p.row <= 4) value += 20;
+
+                if (opponentGuard != null && (p.row == opponentGuard.row || p.col == opponentGuard.col)) {
+                    value += 40;
+                }
+            }
+
+            if (p.color == color) score += value;
+            else score -= value;
         }
 
-        // Bonus for having strong/high towers
-        score += myTowerPower * 3;
+        // Guard Safety & Local Control
+        if (myGuard != null) {
+            int allies = 0, enemies = 0;
+            for (Piece p : state) {
+                int dist = Math.abs(p.col - myGuard.col) + Math.abs(p.row - myGuard.row);
+                if (dist == 1) {
+                    if (p.color == color && p != myGuard) allies++;
+                    if (p.color != color) enemies++;
+                }
+            }
+            score += 50 * allies - 60 * enemies - 25 * Math.max(0, allies - 2);
+        }
+
+        // Detect if own pieces are exposed (orthogonal only)
+        for (Piece p : state) {
+            if (p.color == color) {
+                if (isThreatened(p, state)) score -= (p instanceof Guard) ? 300 : 100;
+            }
+        }
+
+        // Mobility
+        ArrayList<Move> myMoves = MoveGenerator.generateMoves(GameSimulator.cloneState(state), color);
+        ArrayList<Move> enemyMoves = MoveGenerator.generateMoves(GameSimulator.cloneState(state), 1 - color);
+
+        score += myMoves.size() * 3;
+        score -= enemyMoves.size() * 2;
+
+        // Early game: Encourage building towers
+        if (totalTowerHeight < 6) score += 100;
+
+        // Endgame proximity bonus
+        if (totalTowerHeight < 5 && myGuard != null && opponentGuard != null) {
+            int dist = Math.abs(myGuard.col - opponentGuard.col) + Math.abs(myGuard.row - opponentGuard.row);
+            score += (6 - dist) * 20;
+        }
 
         return score;
     }
-}
 
+    private static boolean isThreatened(Piece piece, ArrayList<Piece> state) {
+        for (Piece enemy : state) {
+            if (enemy.color != piece.color) {
+                int dx = Math.abs(enemy.col - piece.col);
+                int dy = Math.abs(enemy.row - piece.row);
+                if ((dx == 0 || dy == 0) && dx + dy != 0) return true;
+            }
+        }
+        return false;
+    }
+}
